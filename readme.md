@@ -3,9 +3,10 @@
 A data analytics mini project that uses survey answers to flag possible
 lung cancer risk. It is for education only and is not a medical diagnosis.
 
+
 ## Dataset
 Kaggle lung cancer survey (309 rows, 16 columns; 276 rows after removing duplicates).
-Source: PASTE_YOUR_KAGGLE_LINK_HERE
+Source: Source: https://www.kaggle.com/datasets/Awais Azam/lung cancer survey
 
 ## How to run
     pip install -r requirements.txt
