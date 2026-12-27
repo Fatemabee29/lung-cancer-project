@@ -4,7 +4,10 @@ from analysis import load
 
 st.set_page_config(page_title="LungCheck", page_icon="🫁", layout="wide")
 if not os.path.exists("outputs/model.joblib"):
-    st.error("Run python analysis.py first, then reload."); st.stop()
+    import subprocess, sys
+    with st.spinner("Training the model for the first time..."):
+        subprocess.run([sys.executable, "analysis.py"], check=True)
+        
 M = joblib.load("outputs/model.joblib")
 data, raw = load(), pd.read_csv("survey_lung_cancer.csv")
 feats = M["features"]
