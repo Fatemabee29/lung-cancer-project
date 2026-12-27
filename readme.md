@@ -1,0 +1,26 @@
+# Lung Cancer Risk Prediction and Analytics
+
+A data analytics mini project that uses survey answers to flag possible
+lung cancer risk. It is for education only and is not a medical diagnosis.
+
+## Dataset
+Kaggle lung cancer survey (309 rows, 16 columns; 276 rows after removing duplicates).
+Source: PASTE_YOUR_KAGGLE_LINK_HERE
+
+## How to run
+    pip install -r requirements.txt
+    python analysis.py
+    python extras.py
+    streamlit run app.py
+
+## Files
+- analysis.py: cleaning, statistics, model training and evaluation
+- extras.py: scatter plot, one-tailed test, time series and simulation (needs yearly.csv)
+- app.py: interactive dashboard
+- outputs/: saved model, charts and comparison table
+
+## Results
+Logistic Regression: 87% accuracy, 85% recall (cancer), 0.98 ROC-AUC on test data.
+
+## Limitations
+Small, imbalanced dataset with very few non-cancer test cases.
