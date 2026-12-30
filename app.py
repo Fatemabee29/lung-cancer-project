@@ -78,34 +78,45 @@ elif i == 4:
     if os.path.exists("outputs/confusion_matrix.png"):
         st.image("outputs/confusion_matrix.png", width="stretch")
 elif i == 5:
-    one, many = st.tabs(["One person", "Upload a CSV"])
-    with one:
-        with st.form("patient"):
-            gender = st.radio("Gender", ["Female", "Male"], horizontal=True)
-            age = st.slider("Age", 20, 90, 55)
-            cols = st.columns(3)
-            ticks = {f: int(cols[k % 3].toggle(nice(f))) for k, f in enumerate(feats[2:])}
-            sent = st.form_submit_button("Check risk", type="primary", width="stretch")
-        if sent:
-            row = {"GENDER": int(gender == "Male"), "AGE": age, **ticks}
+    st.write("Answer all the questions, then click **See my result**.")
+    questions = {
+        "SMOKING": "Do you smoke?",
+        "YELLOW_FINGERS": "Do you have yellow fingers?",
+        "ANXIETY": "Do you often feel anxious?",
+        "PEER_PRESSURE": "Do you feel peer pressure?",
+        "CHRONIC_DISEASE": "Do you have a long-term disease?",
+        "FATIGUE": "Do you often feel tired?",
+        "ALLERGY": "Do you have any allergy?",
+        "WHEEZING": "Do you wheeze (a whistling sound while breathing)?",
+        "ALCOHOL_CONSUMING": "Do you drink alcohol?",
+        "COUGHING": "Do you have a cough?",
+        "SHORTNESS_OF_BREATH": "Do you get short of breath?",
+        "SWALLOWING_DIFFICULTY": "Do you find it hard to swallow?",
+        "CHEST_PAIN": "Do you have chest pain?",
+    }
+    with st.form("survey"):
+        gender = st.radio("What is your gender?", ["Female", "Male"], index=None, horizontal=True)
+        age = st.number_input("What is your age?", 18, 100, value=None, step=1)
+        answers = {f: st.radio(questions.get(f, nice(f)), ["No", "Yes"], index=None, horizontal=True)
+                   for f in feats[2:]}
+        sent = st.form_submit_button("See my result", type="primary", width="stretch")
+    if sent:
+        if gender is None or age is None or None in answers.values():
+            st.error("Please answer every question.")
+        else:
+            row = {"GENDER": int(gender == "Male"), "AGE": int(age),
+                   **{f: int(v == "Yes") for f, v in answers.items()}}
             p = float(score(pd.DataFrame([row]))[0])
             high = p >= M["threshold"]
-            advice = ("Flagged by the model. See a doctor for a proper evaluation." if high else
+            advice = ("Flagged by the model. Please see a doctor for a proper check." if high else
                       "Not flagged. This does not rule out disease; see a doctor about any lasting symptom.")
+            st.subheader("Your result")
             st.metric("Model score (not a real-world probability)", f"{p:.0%}")
             st.progress(p)
             (st.warning if high else st.info)(advice)
             if row["SMOKING"]:
                 st.write("Stopping smoking is advised whatever the score.")
-            st.download_button("Download report", f"Score: {p:.0%}\n{advice}\nInputs: {row}\n", "report.txt")
-    with many:
-        up = st.file_uploader("CSV with the same columns as the survey", type="csv")
-        if up:
-            try:
-                d = load(up); d["SCORE"] = score(d).round(3)
-                st.dataframe(d); st.download_button("Download scores", d.to_csv(index=False), "scores.csv")
-            except Exception as e:
-                st.error(f"Could not read this file. Check the columns. ({e})")
+            st.download_button("Download my result", f"Score: {p:.0%}\n{advice}\nAnswers: {row}\n", "result.txt")
 else:
     g = st.multiselect("Gender", ["Female", "Male"], default=["Female", "Male"])
     lo, hi = st.slider("Age range", 20, 90, (20, 90))
