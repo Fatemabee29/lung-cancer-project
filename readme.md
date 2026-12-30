@@ -3,20 +3,22 @@
 A data analytics mini project that uses survey answers to flag possible
 lung cancer risk. It is for education only and is not a medical diagnosis.
 
-
 ## Dataset
 Kaggle lung cancer survey (309 rows, 16 columns; 276 rows after removing duplicates).
-Source: Source: https://www.kaggle.com/datasets/Awais Azam/lung cancer survey
-
+Source: https://www.kaggle.com/datasets/AwaisAzam/lungcancersurvey
 ## How to run
+Requires Python 3. Open a terminal in the project folder.
+
     pip install -r requirements.txt
     python analysis.py
-    python extras.py
     streamlit run app.py
+
+Then open http://localhost:8501 in a browser.
 
 ## Files
 - analysis.py: cleaning, statistics, model training and evaluation
-- extras.py: scatter plot, one-tailed test, time series and simulation (needs yearly.csv)
+- survey_lung_cancer.csv: dataset
+- requirements.txt: dependencies
 - app.py: interactive dashboard
 - outputs/: saved model, charts and comparison table
 
