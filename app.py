@@ -1,13 +1,13 @@
-import os, joblib, pandas as pd, streamlit as st, plotly.express as px
+import os, subprocess, sys
+import joblib, pandas as pd, streamlit as st, plotly.express as px
 from scipy.stats import chi2_contingency
 from analysis import load
 
 st.set_page_config(page_title="LungCheck", page_icon="🫁", layout="wide")
 if not os.path.exists("outputs/model.joblib"):
-    import subprocess, sys
     with st.spinner("Training the model for the first time..."):
         subprocess.run([sys.executable, "analysis.py"], check=True)
-        
+
 M = joblib.load("outputs/model.joblib")
 data, raw = load(), pd.read_csv("survey_lung_cancer.csv")
 feats = M["features"]
@@ -18,7 +18,7 @@ def chart(fig):
     st.plotly_chart(fig, config={"displayModeBar": False})
 
 PAGES = ["1. Overview", "2. Clean the data", "3. Explore", "4. Test the links",
-         "5. Compare models", "6. Predict risk", "7. Dashboard"]
+         "5. Compare models", "6. Health survey", "7. Dashboard"]
 st.session_state.setdefault("page", PAGES[0])
 def go(i): st.session_state.page = PAGES[i]
 
@@ -26,12 +26,13 @@ st.sidebar.title("Project steps")
 page = st.sidebar.radio("Go to", PAGES, key="page")
 i = PAGES.index(page)
 st.sidebar.progress((i + 1) / len(PAGES), f"Step {i+1} of {len(PAGES)}")
+st.title(page[3:])
 
 if i == 0:
     with st.container(border=True):
         st.header("🫁 LungCheck")
-        st.write("Explore how a machine learning model scores self-reported lung health answers.")
-        st.button("Start assessment", type="primary", on_click=go, args=(5,), width="stretch")
+        st.write("Answer a short survey and see how a machine learning model scores it.")
+        st.button("Start survey", type="primary", on_click=go, args=(5,), width="stretch")
         st.button("See model insights", on_click=go, args=(4,), width="stretch")
     st.warning("**Educational project.** This is not a medical diagnosis. The score comes from "
                "a small, imbalanced dataset and is not your real chance of having lung cancer.")
@@ -64,10 +65,11 @@ elif i == 3:
     alpha = st.select_slider("Significance level", [0.01, 0.05, 0.10], value=0.05)
     cats = [f for f in feats if f != "AGE"]
     p = pd.DataFrame({"Factor": [nice(f) for f in cats],
-        "p-value": [chi2_contingency(pd.crosstab(data[f], data.LUNG_CANCER))[1] for f in cats]})
-    p["Result"] = p["p-value"].map(lambda v: "Linked" if v < alpha else "No clear link")
-    st.write(f"Chi-square test: {(p['p-value'] < alpha).sum()} factors show a link at this level.")
-    st.dataframe(p.sort_values("p-value").round(4), hide_index=True)
+        "p": [chi2_contingency(pd.crosstab(data[f], data.LUNG_CANCER))[1] for f in cats]}).sort_values("p")
+    p["Result"] = p.p.map(lambda v: "Linked" if v < alpha else "No clear link")
+    st.write(f"Chi-square test: {(p.p < alpha).sum()} factors show a link at this level.")
+    p["p-value"] = p.p.map(lambda v: "< 0.0001" if v < 0.0001 else f"{v:.4f}")
+    st.dataframe(p[["Factor", "p-value", "Result"]], hide_index=True)
     st.caption("A link in this survey does not prove cause. No clear link does not mean safe.")
 elif i == 4:
     res = pd.read_csv("outputs/model_comparison.csv")
@@ -76,7 +78,9 @@ elif i == 4:
     st.dataframe(res, hide_index=True)
     st.success(f"Chosen by cross-validation: {M['name']}")
     if os.path.exists("outputs/confusion_matrix.png"):
-        st.image("outputs/confusion_matrix.png", width="stretch")
+        st.subheader("Confusion matrix")
+        st.image("outputs/confusion_matrix.png", width=450)
+        st.caption("0 = no cancer, 1 = cancer")
 elif i == 5:
     st.write("Answer all the questions, then click **See my result**.")
     questions = {
@@ -108,15 +112,21 @@ elif i == 5:
                    **{f: int(v == "Yes") for f, v in answers.items()}}
             p = float(score(pd.DataFrame([row]))[0])
             high = p >= M["threshold"]
-            advice = ("Flagged by the model. Please see a doctor for a proper check." if high else
-                      "Not flagged. This does not rule out disease; see a doctor about any lasting symptom.")
+            advice = ["Flagged by the model. Please see a doctor for a proper check." if high else
+                      "Not flagged. This does not rule out disease."]
+            if any(row.get(k) for k in ["COUGHING", "CHEST_PAIN", "SHORTNESS_OF_BREATH", "SWALLOWING_DIFFICULTY"]):
+                advice.append("You reported symptoms. See a doctor if they are new, lasting or getting worse, "
+                              "whatever the score. Severe chest pain or trouble breathing needs emergency care.")
+            if row["SMOKING"]:
+                advice.append("Stopping smoking is advised whatever the score.")
             st.subheader("Your result")
             st.metric("Model score (not a real-world probability)", f"{p:.0%}")
             st.progress(p)
-            (st.warning if high else st.info)(advice)
-            if row["SMOKING"]:
-                st.write("Stopping smoking is advised whatever the score.")
-            st.download_button("Download my result", f"Score: {p:.0%}\n{advice}\nAnswers: {row}\n", "result.txt")
+            (st.warning if high else st.info)(advice[0])
+            for line in advice[1:]:
+                st.write(line)
+            st.download_button("Download my result",
+                               f"Score: {p:.0%}\n" + "\n".join(advice) + "\n", "result.txt")
 else:
     g = st.multiselect("Gender", ["Female", "Male"], default=["Female", "Male"])
     lo, hi = st.slider("Age range", 20, 90, (20, 90))
